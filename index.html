@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vic Static</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#140b2e;font-family:system-ui,sans-serif;color:#f4efff}
+  canvas{display:block}
+  #bar{position:fixed;left:0;right:0;bottom:24px;text-align:center}
+  button{font:700 20px system-ui,sans-serif;padding:14px 28px;border:0;border-radius:4px;background:#ffd23f;color:#140b2e}
+  button:disabled{opacity:.6}
+</style>
+</head>
+<body>
+<div id="bar"><button id="enter" disabled>Checking for VR…</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x140b2e);
+scene.fog = new THREE.Fog(0x140b2e, 4, 12);
+const camera = new THREE.PerspectiveCamera(70, innerWidth/innerHeight, 0.05, 50);
+camera.position.set(0, 1.6, 0.6);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.xr.enabled = true;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0x8877ff, 0x221133, 0.8));
+const pink = new THREE.PointLight(0xff2e88, 1.4, 7); pink.position.set(-2, 2.2, -2); scene.add(pink);
+const cyan = new THREE.PointLight(0x21e6ff, 1.2, 7); cyan.position.set(2, 1.8, -1); scene.add(cyan);
+
+function add(geo, color, x, y, z, parent = scene, glow = false, opacity = 1) {
+  const Mat = glow ? THREE.MeshBasicMaterial : THREE.MeshStandardMaterial;
+  const m = new THREE.Mesh(geo, new Mat({color, transparent: opacity < 1, opacity}));
+  m.position.set(x, y, z); parent.add(m); return m;
+}
+const box = (w,h,d) => new THREE.BoxGeometry(w,h,d);
+const cyl = (a,b,h,s=16) => new THREE.CylinderGeometry(a,b,h,s);
+
+// Room and bar
+add(box(10, .1, 10), 0x1d1238, 0, -.05, 0);
+add(box(10, 4, .1), 0x24144a, 0, 2, -4);
+add(box(4, 1.05, .6), 0x3a1f55, 0, .52, -2.9);
+add(box(4.1, .05, .7), 0xff2e88, 0, 1.07, -2.9, scene, true);
+for (const y of [1.6, 2.1]) {
+  add(box(3.6, .04, .25), 0x21e6ff, 0, y, -3.85, scene, true);
+  for (let i = 0; i < 14; i++)
+    add(cyl(.05, .06, .3), [0xffd23f, 0x7cff6b, 0xff2e88, 0x21e6ff][i % 4], -1.65 + i * .254, y + .17, -3.85);
+}
+for (const x of [-1.4, 1.4]) {
+  add(cyl(.22, .22, .08), 0xffd23f, x, .75, -2.3);
+  add(cyl(.04, .04, .75), 0x888899, x, .37, -2.3);
+}
+
+// Neon sign
+const c = document.createElement('canvas'); c.width = 1024; c.height = 256;
+const g = c.getContext('2d');
+g.font = 'italic 900 150px system-ui, sans-serif'; g.textAlign = 'center';
+g.shadowColor = '#ff2e88'; g.shadowBlur = 40; g.fillStyle = '#ffe3f0';
+g.fillText('DEAD AIR', 512, 180);
+const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, .65),
+  new THREE.MeshBasicMaterial({map: new THREE.CanvasTexture(c), transparent: true}));
+sign.position.set(0, 2.9, -3.9); scene.add(sign);
+
+// Vic Static
+const vic = new THREE.Group(); vic.position.set(0, 0, -1.6); scene.add(vic);
+const parts = [];
+const part = (geo, color, x, y, z, glow) => {
+  const m = add(geo, color, x, y, z, vic, glow, .85); parts.push(m); return m;
+};
+for (const s of [-1, 1]) {
+  part(cyl(.08, .06, .85), 0x2b7a8c, s * .11, .45, 0);
+  part(box(.15, .1, .27), 0xffd23f, s * .11, .05, .04);
+  const arm = part(cyl(.055, .045, .65), 0x6b3fa0, s * .29, 1.12, 0);
+  arm.rotation.z = s * .18;
+  part(new THREE.SphereGeometry(.055, 12, 12), 0x8ff7e8, s * .35, .77, 0);
+}
+part(cyl(.22, .17, .6), 0x6b3fa0, 0, 1.17, 0);
+part(cyl(.2, .34, .55, 16), 0x4a2a78, 0, .72, -.02);
+part(box(.1, .45, .02), 0x21e6ff, 0, 1.18, .21, true);
+part(new THREE.SphereGeometry(.15, 24, 24), 0x8ff7e8, 0, 1.63, 0);
+part(cyl(.09, .09, .04, 6), 0xffd23f, .05, 1.65, .15, true).rotation.x = Math.PI / 2;
+for (let i = 0; i < 6; i++) {
+  const a = -.9 + i * .36;
+  const spike = part(new THREE.ConeGeometry(.035, .2, 8), 0x7cff6b,
+    0, 1.63 + Math.cos(a) * .2, Math.sin(a) * .2, true);
+  spike.rotation.x = a;
+}
+
+renderer.setAnimationLoop(ms => {
+  const t = ms / 1000;
+  vic.position.y = .06 + Math.sin(t * 1.5) * .03;
+  const glitch = Math.sin(t * 2.3) * Math.sin(t * 7.1) > .93;
+  vic.position.x = glitch ? (Math.random() - .5) * .05 : 0;
+  parts.forEach(p => p.material.opacity = glitch ? .4 : .85);
+  const head = renderer.xr.isPresenting ? renderer.xr.getCamera(camera).position : camera.position;
+  vic.rotation.y = Math.atan2(head.x - vic.position.x, head.z - vic.position.z);
+  renderer.render(scene, camera);
+});
+
+addEventListener('resize', () => {
+  if (renderer.xr.isPresenting) return;
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+const btn = document.getElementById('enter');
+const ready = () => { btn.disabled = false; btn.textContent = 'Enter the bar'; };
+if (navigator.xr) {
+  navigator.xr.isSessionSupported('immersive-vr').then(ok => {
+    if (ok) ready(); else btn.textContent = 'No headset found. Open this on your Quest.';
+  }).catch(() => btn.textContent = 'VR is blocked on this page');
+} else btn.textContent = 'VR needs an https page in the Quest Browser';
+
+btn.onclick = async () => {
+  try {
+    const session = await navigator.xr.requestSession('immersive-vr', {optionalFeatures: ['local-floor']});
+    await renderer.xr.setSession(session);
+    btn.disabled = true;
+    session.addEventListener('end', ready);
+  } catch (e) { btn.textContent = 'Could not start VR. Reload and try again.'; }
+};
+</script>
+</body>
+</html>
